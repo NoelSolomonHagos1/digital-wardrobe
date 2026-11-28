@@ -36,3 +36,11 @@ Digital Wardrobe is a React/Vite frontend, an Express API, and a PostgreSQL data
 `npm run db:setup` is safe to run again: it creates missing tables and indexes without deleting existing records. Stop the database with `docker compose down`; its data remains in the named volume.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for hosted setup and submission.
+
+## Vercel services
+
+The root `vercel.json` builds `backend` (Express) and `frontend` (Vite) as two services. Requests to `/api` and `/api/*` go to Express with their paths preserved; all other requests go to Vite. The browser uses same-origin `/api` requests. Neither service makes runtime calls to the other, so no internal service bindings are required. Supabase remains an external database configured through `DATABASE_URL`.
+
+Set server secrets `DATABASE_URL` and `JWT_SECRET` in Vercel. Leave `VITE_API_URL` unset for this deployment. Both services import `shared/wardrobe.json` from the repository root, so deploy the entire repository. Each service installs its own dependencies. The legacy `api/index.js` adapter is not used by services mode.
+
+Run `vercel dev` from the repository root to test both services together (`vercel dev --local` runs without cloud authentication). For separate `npm start` / `npm run dev` development, Vite proxies `/api` to the local Express server on port 3001.
