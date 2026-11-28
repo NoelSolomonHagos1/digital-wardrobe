@@ -1,16 +1,22 @@
 const express = require("express");
 const cors = require("cors");
-const { Pool } = require("pg");
+const {createPool} = require("./db");
+const {reference,imageHandler} = require("./images");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const axios = require("axios");
 require("dotenv").config();
 
+const {metadata, updateOwned} = require("./services/clothing");
+const {occasions} = require("../shared/wardrobe.json");
 const app = express();
 const PORT = process.env.PORT || 3001;
+const { recommendFromCloset } = require("./services/recommendationService");
 
-app.use(cors());
-app.use(express.json({ limit: "10mb" }));
+if (process.env.VERCEL && !process.env.JWT_SECRET) throw new Error("JWT_SECRET is required");
+const origins = (process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",");
+app.use(cors({origin: origins.map(origin => origin.trim())}));
+app.use(express.json({ limit: "2mb" }));
 
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers["authorization"];
@@ -26,6 +32,18 @@ const authenticateToken = (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     req.user = decoded;
+    const send = res.json.bind(res);
+    res.json = body => {
+      const visit = value => {
+        if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === "object") {
+          reference(value, decoded.userId);
+          Object.values(value).forEach(visit);
+        }
+      };
+      visit(body);
+      return send(body);
+    };
 
     next();
   } catch (error) {
@@ -35,14 +53,8 @@ const authenticateToken = (req, res, next) => {
   }
 };
 
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-});
-
+const pool = createPool();
+app.get("/api/images/:ticket", imageHandler(pool));
 const ESPOO_LOCATION = {
   name: "Espoon keskus, Espoo",
   latitude: 60.2055,
@@ -85,104 +97,6 @@ async function fetchEspooWeather() {
       precipitation: response.data.current_units?.precipitation || "mm",
     },
   };
-}
-
-function makeClosetFallback(weather, clothes) {
-  if (clothes.length === 0) {
-    return {
-      title: "Start with your closet",
-      reason: "Add a few clothes to your wardrobe and Drobe can suggest a look for Espoo's weather.",
-      items: [],
-      source: "closet-fallback",
-    };
-  }
-
-  const temperature = weather?.current?.apparent_temperature ?? weather?.current?.temperature_2m;
-  const orderedCategories = [];
-  if (temperature !== undefined && temperature < 16) orderedCategories.push("jackets");
-  orderedCategories.push("shirts", "tops", "pants", "shoes");
-  if (temperature !== undefined && temperature >= 16) orderedCategories.push("jackets");
-
-  const chosen = [];
-  for (const category of orderedCategories) {
-    const item = clothes.find((entry) =>
-      entry.category === category && !chosen.some((selected) => selected.id === entry.id)
-    );
-    if (item) chosen.push(item);
-    if (chosen.length >= 3) break;
-  }
-  if (chosen.length === 0) chosen.push(...clothes.slice(0, 3));
-
-  return {
-    title: "A look from your closet",
-    reason: temperature === undefined
-      ? "A few pieces from your wardrobe to get you started."
-      : `Chosen from your closet for ${weather.current.condition.toLowerCase()} and a feels-like temperature of ${Math.round(temperature)}°C in Espoo.`,
-    items: chosen,
-    source: "closet-fallback",
-  };
-}
-
-async function recommendFromCloset(weather, clothes) {
-  const apiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
-  if (!apiKey || clothes.length === 0 || !weather?.current) return makeClosetFallback(weather, clothes);
-
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const closetForPrompt = clothes.map(({ id, name, category, color, season, style }) => ({
-    id,
-    name,
-    category: category === "tops" ? "shirts" : category,
-    color,
-    season,
-    style,
-  }));
-  const prompt = `You are Drobe, a practical menswear outfit stylist. Use only the clothing items listed in the user's closet. Recommend one wearable outfit for the current weather in Espoo, Finland. Prefer a shirt and trousers when available; add a jacket when it is cold or windy, and account for rain or snow. Do not invent garments or claim an item has a feature not listed. Return a short title, one concise reason, and one to four item IDs from the closet as strings. Do not duplicate IDs.\n\nCurrent Espoo weather: ${JSON.stringify(weather?.current || { condition: "not currently available" })}\nCloset items: ${JSON.stringify(closetForPrompt)}`;
-
-  try {
-    const response = await axios.post(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              title: { type: "STRING" },
-              reason: { type: "STRING" },
-              clothesIds: { type: "ARRAY", items: { type: "STRING" } },
-            },
-            required: ["title", "reason", "clothesIds"],
-          },
-          temperature: 0.4,
-        },
-      },
-      { headers: { "x-goog-api-key": apiKey }, timeout: 25000 }
-    );
-
-    const outputText = response.data.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("");
-    const result = JSON.parse(outputText || "{}");
-    const validIds = new Set(clothes.map((item) => String(item.id)));
-    const selectedIds = [...new Set((Array.isArray(result.clothesIds) ? result.clothesIds : [])
-      .map(String)
-      .filter((id) => validIds.has(id)))].slice(0, 4);
-    const items = selectedIds
-      .map((id) => clothes.find((item) => String(item.id) === id))
-      .filter(Boolean);
-
-    if (items.length === 0) return makeClosetFallback(weather, clothes);
-    return {
-      title: typeof result.title === "string" ? result.title.slice(0, 80) : "Today's outfit idea",
-      reason: typeof result.reason === "string" ? result.reason.slice(0, 280) : "A combination picked from your closet for today's weather.",
-      items,
-      source: "gemini",
-    };
-  } catch (error) {
-    console.error("Gemini outfit recommendation failed:", error.response?.data?.error?.message || error.message);
-    return makeClosetFallback(weather, clothes);
-  }
 }
 
 app.get("/api/health", async (req, res) => {
@@ -323,7 +237,7 @@ app.post("/api/login", async (req, res) => {
 app.get("/api/clothes", authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, image_url, name, category, color, season, style, created_at
+      `SELECT id, CASE WHEN image_url LIKE 'data:%' THEN '@stored' ELSE image_url END AS image_url, name, category, color, season, style, material, created_at
        FROM clothes
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -342,35 +256,14 @@ app.get("/api/clothes", authenticateToken, async (req, res) => {
 
 app.post("/api/clothes", authenticateToken, async (req, res) => {
   try {
-    const {
-      image_url,
-      name,
-      category,
-      color,
-      season,
-      style,
-    } = req.body;
-
-    if (!name || !category) {
-      return res.status(400).json({
-        message: "Name and category are required",
-      });
-    }
-
+    const values = metadata(req.body);
+    if (!values) return res.status(400).json({message: "Invalid clothing metadata"});
     const result = await pool.query(
       `INSERT INTO clothes
-       (user_id, image_url, name, category, color, season, style)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, image_url, name, category, color, season, style, created_at`,
-      [
-        req.user.userId,
-        image_url || null,
-        name,
-        category,
-        color || null,
-        season || null,
-        style || null,
-      ]
+       (user_id, image_url, name, category, color, season, style, material)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id,image_url,name,category,color,season,style,material,created_at`,
+      [req.user.userId, req.body.image_url || null, ...values]
     );
 
     res.status(201).json({
@@ -384,6 +277,14 @@ app.post("/api/clothes", authenticateToken, async (req, res) => {
       message: "Failed to add clothing item",
     });
   }
+});
+
+app.put("/api/clothes/:id", authenticateToken, async (req, res) => {
+  const values = metadata(req.body);
+  if (!values || !/^[1-9]\d{0,18}$/.test(req.params.id)) return res.status(400).json({message: "Invalid clothing details"});
+  const clothing = await updateOwned(pool, req.params.id, req.user.userId, values);
+  if (!clothing) return res.status(404).json({message: "Clothing item not found"});
+  res.json({clothing});
 });
 
 app.delete("/api/clothes/:id", authenticateToken, async (req, res) => {
@@ -425,7 +326,7 @@ app.post("/api/outfits", authenticateToken, async (req, res) => {
       });
     }
 
-    if (!Array.isArray(clothesIds)) {
+    if (!Array.isArray(clothesIds) || !clothesIds.length) {
       return res.status(400).json({
         message: "Clothing items must be provided as a list",
       });
@@ -468,10 +369,8 @@ app.post("/api/outfits", authenticateToken, async (req, res) => {
       );
     }
 
-    await client.query("COMMIT");
-
-    const items = await pool.query(
-      `SELECT c.id, c.name, c.category, c.image_url
+    const items = await client.query(
+      `SELECT c.id, c.name, c.category, CASE WHEN c.image_url LIKE 'data:%' THEN '@stored' ELSE c.image_url END AS image_url
        FROM outfit_clothes oc
        JOIN clothes c ON c.id = oc.clothes_id
        WHERE oc.outfit_id = $1
@@ -479,6 +378,7 @@ app.post("/api/outfits", authenticateToken, async (req, res) => {
       [result.rows[0].id]
     );
 
+    await client.query("COMMIT");
     res.status(201).json({
       message: "Outfit created successfully",
       outfit: { ...result.rows[0], items: items.rows },
@@ -504,7 +404,7 @@ app.get("/api/outfits", authenticateToken, async (req, res) => {
                   'id', c.id,
                   'name', c.name,
                   'category', c.category,
-                  'image_url', c.image_url
+                  'image_url', CASE WHEN c.image_url LIKE 'data:%' THEN '@stored' ELSE c.image_url END
                 ) ORDER BY c.id)
                 FROM outfit_clothes oc
                 JOIN clothes c ON c.id = oc.clothes_id
@@ -523,6 +423,26 @@ app.get("/api/outfits", authenticateToken, async (req, res) => {
     res.status(500).json({
       message: "Failed to fetch outfits",
     });
+  }
+});
+
+app.delete("/api/outfits/:id", authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `DELETE FROM outfits
+       WHERE id = $1 AND user_id = $2
+       RETURNING id`,
+      [req.params.id, req.user.userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: "Outfit not found" });
+    }
+
+    res.json({ message: "Outfit deleted successfully" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to delete outfit" });
   }
 });
 
@@ -588,14 +508,19 @@ app.post("/api/recommendation", authenticateToken, async (req, res) => {
       return res.status(400).json({ message: "Valid current weather is required" });
     }
 
+    const {occasion = "Everyday", previousIds = []} = req.body || {};
+    if (!occasions.includes(occasion) || !Array.isArray(previousIds) || previousIds.length > 4 ||
+        !previousIds.every(id => ["string","number"].includes(typeof id))) {
+      return res.status(400).json({message: "Invalid occasion or previous selection"});
+    }
     const closetResult = await pool.query(
-      `SELECT id, name, category, color, season, style, image_url
+      `SELECT id, name, category, color, season, style, material, CASE WHEN image_url LIKE 'data:%' THEN '@stored' ELSE image_url END AS image_url
        FROM clothes
        WHERE user_id = $1
        ORDER BY created_at DESC`,
       [req.user.userId]
     );
-    const recommendation = await recommendFromCloset(weather, closetResult.rows);
+    const recommendation = await recommendFromCloset(weather, closetResult.rows, {occasion, previousIds});
 
     res.json({
       recommendation,
@@ -609,6 +534,7 @@ app.post("/api/recommendation", authenticateToken, async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+module.exports = app;
+if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
   console.log(`Backend running at http://localhost:${PORT}`);
 });

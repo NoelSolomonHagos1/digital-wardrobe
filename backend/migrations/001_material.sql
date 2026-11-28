@@ -1,0 +1,1 @@
+ALTER TABLE clothes ADD COLUMN IF NOT EXISTS material TEXT;

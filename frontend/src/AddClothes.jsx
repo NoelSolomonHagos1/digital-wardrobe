@@ -1,39 +1,10 @@
+import {API, apiFetch} from "./api";
 import { useEffect, useRef, useState } from "react";
 import "./AddClothes.css";
 
-const CATEGORIES = [
-  { id: "shirts", label: "Add Shirts" },
-  { id: "pants", label: "Add Pants" },
-  { id: "jackets", label: "Add Jackets" },
-  { id: "shoes", label: "Add Shoes" },
-];
-
-const COLORS = [
-  "Black",
-  "White",
-  "Grey",
-  "Blue",
-  "Red",
-  "Green",
-  "Brown",
-  "Beige",
-  "Other",
-];
-
-const SEASONS = [
-  "Spring",
-  "Summer",
-  "Autumn",
-  "Winter",
-];
-
-const STYLES = [
-  "Casual",
-  "Formal",
-  "Sporty",
-  "Streetwear",
-  "Other",
-];
+import options from "../../shared/wardrobe.json";
+const CATEGORIES = options.category.map(id => ({id, label: "Add " + id[0].toUpperCase() + id.slice(1)}));
+const {color: COLORS, season: SEASONS, style: STYLES} = options;
 
 const CameraIcon = () => (
   <svg
@@ -172,7 +143,7 @@ export default function AddClothes({ onAnalyze, onSkip }) {
       url: URL.createObjectURL(file),
       color: "",
       season: "",
-      style: "",
+      style: "", material: "",
     }));
 
     if (added.length) {
@@ -218,8 +189,8 @@ export default function AddClothes({ onAnalyze, onSkip }) {
 
           const imageData = await compressImage(photo.file);
 
-          const response = await fetch(
-            "http://localhost:3001/api/clothes",
+          const response = await apiFetch(
+            API + "/clothes",
             {
               method: "POST",
               headers: {
@@ -232,6 +203,7 @@ export default function AddClothes({ onAnalyze, onSkip }) {
                 category,
                 color: photo.color || null,
                 season: photo.season || null,
+                material: photo.material || null,
                 style: photo.style || null,
               }),
             }
@@ -384,6 +356,10 @@ export default function AddClothes({ onAnalyze, onSkip }) {
                         {style}
                       </option>
                     ))}
+                  </select>
+                  <select aria-label="Material" value={photo.material} onChange={e => updatePhoto(id,index,"material",e.target.value)}>
+                    <option value="">Material (optional)</option>
+                    {options.material.map(value => <option key={value}>{value}</option>)}
                   </select>
                 </div>
               ))}

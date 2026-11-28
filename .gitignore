@@ -150,3 +150,17 @@ vite.config.ts.timestamp-*
 
 backend/.env
 backend/.env.example
+.env*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+.vercel/
+Drobe-Final.zip
+
+# Local project reports and Supabase setup instructions
+/CURRENT_STATE.md
+/RECOMMENDATION_ENGINE.md
+/RECOMMENDATION_EVALUATION.md
+/DEPLOYMENT.md
+/DEPLOYMENT_STATUS.md
+/SUPABASE_SETUP.sql

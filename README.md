@@ -9,20 +9,8 @@ Digital Wardrobe is a React/Vite frontend, an Express API, and a PostgreSQL data
 
 ## Start locally
 
-1. Start PostgreSQL from the repository root:
-
-   ```sh
-   docker compose up -d db
-   ```
-
-2. Create the backend environment file:
-
-   ```sh
-   cp backend/.env.example backend/.env
-   ```
-
-   The example values match the local database in `docker-compose.yml`. Replace `JWT_SECRET` with a long random value before using the app beyond local development.
-   Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in this file to enable Gemini Flash outfit suggestions; weather works without a key.
+1. Create backend/.env from backend/.env.example if absent. Set DB_PASSWORD and JWT_SECRET to private values. For an existing Docker volume use its current password. Optionally configure Gemini.
+2. Start the database with `docker compose --env-file backend/.env up -d db`.
 
 3. Install backend dependencies, create the tables, and start the API:
 
@@ -46,3 +34,5 @@ Digital Wardrobe is a React/Vite frontend, an Express API, and a PostgreSQL data
    Open the local URL printed by Vite.
 
 `npm run db:setup` is safe to run again: it creates missing tables and indexes without deleting existing records. Stop the database with `docker compose down`; its data remains in the named volume.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for hosted setup and submission.

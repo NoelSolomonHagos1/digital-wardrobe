@@ -1,0 +1,8 @@
+{
+  "category": ["shirts","pants","jackets","shoes"],
+  "color": ["Black","White","Grey","Blue","Red","Green","Brown","Beige","Other"],
+  "season": ["Spring","Summer","Autumn","Winter"],
+  "style": ["Casual","Formal","Sporty","Streetwear","Other"],
+  "material": ["Cotton","Wool","Polyester","Linen","Denim","Leather","Fleece","Other","Unknown"],
+  "occasions": ["Everyday","University","Work","Formal event","Sports"]
+}

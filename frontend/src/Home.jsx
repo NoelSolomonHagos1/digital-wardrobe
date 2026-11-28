@@ -1,3 +1,5 @@
+import {imageSource} from "./api";
+import options from "../../shared/wardrobe.json";
 import "./Home.css";
 
 const icon = (children, size = 24) => (
@@ -36,7 +38,7 @@ export default function Home({
   itemCount = 128,
   active = "home",
   onNavigate,
-  onBuildRecommendation,
+  onBuildRecommendation, occasion, onOccasion, onRegenerate,
 }) {
   const go = (id) => () => onNavigate?.(id);
   const temperature = weather?.current?.temperature_2m;
@@ -78,9 +80,11 @@ export default function Home({
         </button>
 
         <section className="card today-recommendation">
-          <div className="recommendation-heading"><div><span className="recommendation-kicker"><SparkleIcon size={16} /> TODAY'S DROBE EDIT</span><h2>{recommendation?.title || (recommendationLoading ? "Finding a look in your closet…" : "Your outfit, weather-ready")}</h2><p>{recommendation?.reason || recommendationError || (weatherError ? "Live weather is unavailable, so Drobe can’t make a weather-matched suggestion yet." : "Drobe is checking your closet for a look that suits Espoo today.")}</p></div><span className="ai-badge">{recommendationLoading ? "GEMINI FLASH · THINKING" : recommendation?.source === "gemini" ? "GEMINI FLASH" : "CLOSET MATCH"}</span></div>
-          {recommendationItems.length > 0 ? <div className="recommendation-items">{recommendationItems.map((item) => <article className="recommendation-item" key={item.id}><div className="recommendation-thumb">{item.image_url ? <img src={item.image_url} alt="" /> : <ShirtIcon size={22} />}</div><div><strong>{item.name}</strong><span>{item.category === "tops" ? "Shirt" : item.category}</span></div></article>)}</div> : <p className="recommendation-empty">{recommendationLoading ? "Gemini Flash is checking the pieces you have." : recommendationError ? "Try opening Overview again to refresh your suggestion." : recommendation ? "Add a few pieces to your closet to get a personalized look." : ""}</p>}
-          <div className="recommendation-actions">{recommendationItems.length > 0 && <button type="button" className="button-primary" onClick={onBuildRecommendation}>Make this an outfit</button>}<button type="button" className="button-secondary" onClick={go(recommendationItems.length ? "closet" : "add")}>{recommendationItems.length ? "Browse closet" : "Add clothes"}</button></div>
+          <div className="recommendation-heading"><div><span className="recommendation-kicker"><SparkleIcon size={16} /> TODAY'S DROBE EDIT</span><h2>{recommendation?.title || (recommendationLoading ? "Finding a look in your closet…" : "Your outfit, weather-ready")}</h2><p>{recommendation?.reason || recommendationError || (weatherError ? "Live weather is unavailable, so Drobe can’t make a weather-matched suggestion yet." : "Drobe is checking your closet for a look that suits Espoo today.")}</p></div><span className="ai-badge">{recommendationLoading ? "GEMINI FLASH · THINKING" : recommendation?.source === "gemini" ? "Recommendation" : "CLOSET MATCH"}</span></div>
+          {recommendationItems.length > 0 ? <div className="recommendation-items">{recommendationItems.map((item) => <article className="recommendation-item" key={item.id}><div className="recommendation-thumb">{item.image_url ? <img src={imageSource(item.image_url)} alt="" /> : <ShirtIcon size={22} />}</div><div><strong>{item.name}</strong><span>{item.category === "tops" ? "Shirt" : item.category}</span></div></article>)}</div> : <p className="recommendation-empty">{recommendationLoading ? "Gemini Flash is checking the pieces you have." : recommendationError ? "Try opening Overview again to refresh your suggestion." : recommendation ? "Add a few pieces to your closet to get a personalized look." : ""}</p>}
+          <div className="recommendation-actions"><label>Occasion <select value={occasion} disabled={recommendationLoading} onChange={e => onOccasion(e.target.value)}>
+            {options.occasions.map(value => <option key={value}>{value}</option>)}
+          </select></label><button className="button-secondary" disabled={recommendationLoading} onClick={onRegenerate}>{recommendationLoading ? "Finding outfit…" : "Regenerate outfit"}</button>{recommendationItems.length > 0 && <button type="button" className="button-primary" onClick={onBuildRecommendation}>Make this an outfit</button>}<button type="button" className="button-secondary" onClick={go(recommendationItems.length ? "closet" : "add")}>{recommendationItems.length ? "Browse closet" : "Add clothes"}</button></div>
         </section>
       </main>
 

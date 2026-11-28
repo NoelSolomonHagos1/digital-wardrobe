@@ -49,3 +49,4 @@ CREATE TABLE IF NOT EXISTS wear_history (
 
 CREATE INDEX IF NOT EXISTS wear_history_user_worn_idx
   ON wear_history (user_id, worn_at DESC);
+ALTER TABLE clothes ADD COLUMN IF NOT EXISTS material TEXT;

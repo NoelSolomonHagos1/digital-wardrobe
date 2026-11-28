@@ -1,3 +1,4 @@
+import {imageSource} from "./api";
 import { useMemo, useState } from "react";
 import "./Closet.css";
 
@@ -34,7 +35,7 @@ const TABS = [
 /**
  * items: [{ id, name, brand, category: "tops" | "pants" | "jackets" | "shoes", imageUrl }]
  */
-export default function Closet({ items = [], onSelectItem, onFilter, onNavigate }) {
+export default function Closet({ items = [], onSelectItem, onNavigate }) {
   const [category, setCategory] = useState("all");
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,7 +63,7 @@ export default function Closet({ items = [], onSelectItem, onFilter, onNavigate 
             <button className="icon-btn" type="button" onClick={toggleSearch} aria-label="Search" aria-pressed={searching}>
               <SearchIcon />
             </button>
-            <button className="icon-btn" type="button" onClick={onFilter} aria-label="Filters">
+            <button className="icon-btn" type="button" disabled title="Unavailable" aria-label="Filters">
               <SlidersIcon />
             </button>
           </div>
@@ -104,7 +105,7 @@ export default function Closet({ items = [], onSelectItem, onFilter, onNavigate 
             {visible.map((it) => (
               <button key={it.id} type="button" className="item" onClick={() => onSelectItem?.(it)}>
                 <div className="photo">
-                  {it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" /> : <ShirtIcon size={32} />}
+                  {it.imageUrl ? <img src={imageSource(it.imageUrl)} alt="" loading="lazy" /> : <ShirtIcon size={32} />}
                 </div>
                 <div className="info">
                   <h2>{it.name}</h2>

@@ -11,6 +11,9 @@
 .swatch-pants { background: #e8dfce; }.swatch-jackets { background: #e9d39c; }.swatch-shoes { background: #ddd8cf; }
 .outfit-placeholder { color: #bcc7ff; font-size: 50px; }
 .saved-outfit-info { padding: 15px 17px 17px; }
+.remove-outfit { margin-top: 11px; padding: 7px 11px; border: 1px solid #ead8d6; border-radius: 9px; background: #fff; color: #a43b35; font-size: 11px; font-weight: 700; cursor: pointer; }
+.remove-outfit:hover:not(:disabled) { background: #fff5f4; }
+.remove-outfit:disabled { opacity: .55; cursor: wait; }
 .saved-outfit-info h3 { margin: 0; font: 700 15px 'Manrope', sans-serif; }
 .saved-outfit-info p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
 .empty-outfits { display: grid; justify-items: center; padding: 42px 30px; text-align: center; }

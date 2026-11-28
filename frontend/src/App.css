@@ -25,10 +25,7 @@
 .workspace-main .grid-items { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .workspace-main .item { border: 1px solid var(--line); border-radius: 18px; }
 .workspace-main .item .photo { aspect-ratio: 1 / 1; }
-.workspace-main .detail { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 0 48px; }
-.workspace-main .detail-top { grid-column: 1 / -1; }
-.workspace-main .d-photo { grid-row: 2 / span 4; max-height: 620px; aspect-ratio: .9; }
-.workspace-main .d-info { align-self: end; }
+.workspace-main .detail { display: block; }
 .workspace-main .add-screen { display: grid; grid-template-columns: 1fr 1.1fr; align-content: start; gap: 28px 56px; }
 .workspace-main .add-screen h1, .workspace-main .add-screen > .sub { grid-column: 1 / -1; margin: 0; }
 .workspace-main .add-screen .grid { grid-column: 1; grid-row: 3 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -57,7 +54,6 @@
   .workspace-main .grid-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-main .add-screen { display: flex; flex-direction: column; }
   .workspace-main .add-screen .grid { grid-template-columns: 1fr 1fr; }
-  .workspace-main .detail { display: flex; }
-  .workspace-main .d-photo { aspect-ratio: 1 / .8; }
+  .workspace-main .detail { display: block; }
   .page-heading { align-items: start; flex-direction: column; }
 }
